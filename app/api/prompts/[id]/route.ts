@@ -2,11 +2,22 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { getPromptManifest, removePromptImage, savePromptManifest, verifyPromptImage } from "@/lib/prompt-library";
+import { getPromptManifest, incrementPromptUsage, removePromptImage, savePromptManifest, verifyPromptImage } from "@/lib/prompt-library";
 import { requireAdmin } from "@/lib/utils";
 
 function text(value: unknown, max: number) { return String(value || "").trim().slice(0, max); }
 function tags(value: unknown) { return (Array.isArray(value) ? value : []).map((item) => text(item, 24)).filter(Boolean).slice(0, 8); }
+
+export async function PATCH(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await context.params;
+    const prompt = await incrementPromptUsage(id);
+    return NextResponse.json({ prompt }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "使用次数记录失败";
+    return NextResponse.json({ error: message }, { status: message === "提示词卡片不存在。" ? 404 : 500 });
+  }
+}
 
 export async function PUT(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const denied = requireAdmin(request);
